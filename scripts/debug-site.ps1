@@ -1449,6 +1449,187 @@ if ($hookChecksPassed) {
 }
 
 Add-Line ""
+Add-Line "Phase D S3: Pricing Page Entitlement Integration"
+
+$pricingChecksPassed = $true
+
+# Check Pricing.jsx imports useEntitlement
+$pricingContent = Get-Content "src/pages/Pricing.jsx" -Raw -ErrorAction SilentlyContinue
+if ($pricingContent) {
+  $libPassed = $true
+
+  # Check imports useEntitlement
+  if ($pricingContent -match "useEntitlement") {
+    Add-Line "[OK] Pricing.jsx imports useEntitlement"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx missing useEntitlement import"
+    $libPassed = $false
+  }
+
+  # Check displays Pro locked / Not active
+  if ($pricingContent -match 'Pro locked / Not active') {
+    Add-Line "[OK] Pricing.jsx displays Pro locked / Not active"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx missing Pro locked / Not active text"
+    $libPassed = $false
+  }
+
+  # Check does NOT display "Available" for Pro/AI access (must be locked-preview only)
+  if ($pricingContent -notmatch "'Available'" -or $pricingContent -match "'Pro locked") {
+    # Second check: if Available exists, it should NOT be in entitlement/pro/ai context
+    $availableLines = $pricingContent -split "`n" | Where-Object { $_ -match "'Available'" -and $_ -match "entitlement-status|aiLocked|AI Access" }
+    if (-not $availableLines) {
+      Add-Line "[OK] Pricing.jsx does not display Available for Pro/AI access"
+    } else {
+      Add-Line "[FAIL] Pricing.jsx displays Available for Pro/AI access (must be locked-preview)"
+      $libPassed = $false
+    }
+  } else {
+    Add-Line "[OK] Pricing.jsx does not display Available for Pro/AI access"
+  }
+
+  # Check displays AI analysis locked
+  if ($pricingContent -match 'AI analysis locked') {
+    Add-Line "[OK] Pricing.jsx displays AI analysis locked"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx missing AI analysis locked text"
+    $libPassed = $false
+  }
+
+  # Check displays Payment disabled
+  if ($pricingContent -match 'Payment disabled') {
+    Add-Line "[OK] Pricing.jsx displays Payment disabled"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx missing Payment disabled text"
+    $libPassed = $false
+  }
+
+  # Check displays Subscription disabled
+  if ($pricingContent -match 'Subscription disabled') {
+    Add-Line "[OK] Pricing.jsx displays Subscription disabled"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx missing Subscription disabled text"
+    $libPassed = $false
+  }
+
+  # Check does NOT call protected-ai-analysis
+  if ($pricingContent -notmatch 'protected-ai-analysis') {
+    Add-Line "[OK] Pricing.jsx does not call protected-ai-analysis"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx calls protected-ai-analysis"
+    $libPassed = $false
+  }
+
+  # Check NO client-side storage (localStorage/sessionStorage)
+  $hasStorageUsage = $false
+  $storagePatterns = @(
+    'localStorage\.getItem',
+    'localStorage\.setItem',
+    'localStorage\.removeItem',
+    'localStorage\.clear',
+    'sessionStorage\.getItem',
+    'sessionStorage\.setItem',
+    'sessionStorage\.removeItem',
+    'sessionStorage\.clear'
+  )
+  $pricingLines = $pricingContent -split "`n"
+  foreach ($line in $pricingLines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $storagePatterns) {
+      if ($line -match $pattern) {
+        $hasStorageUsage = $true
+        break
+      }
+    }
+    if ($hasStorageUsage) { break }
+  }
+  if (-not $hasStorageUsage) {
+    Add-Line "[OK] Pricing.jsx has no localStorage/sessionStorage usage"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx contains localStorage/sessionStorage usage"
+    $libPassed = $false
+  }
+
+  # Check NO query param bypass patterns
+  $hasQueryBypass = $false
+  $queryPatterns = @(
+    'window\.location\.search',
+    'URLSearchParams',
+    '\?dev=true',
+    '\?tier=pro',
+    '\?aiAccessEnabled=true',
+    '\?paymentStatus=success'
+  )
+  foreach ($line in $pricingLines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $queryPatterns) {
+      if ($line -match $pattern) {
+        $hasQueryBypass = $true
+        break
+      }
+    }
+    if ($hasQueryBypass) { break }
+  }
+  if (-not $hasQueryBypass) {
+    Add-Line "[OK] Pricing.jsx has no query param bypass"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx contains query param bypass"
+    $libPassed = $false
+  }
+
+  # Check NO dev=true bypass
+  $hasDevBypass = $false
+  foreach ($line in $pricingLines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    if ($line -match 'dev\s*=\s*true' -or $line -match '\?dev=true' -or $line -match 'dev=true') {
+      $hasDevBypass = $true
+      break
+    }
+  }
+  if (-not $hasDevBypass) {
+    Add-Line "[OK] Pricing.jsx has no dev=true bypass"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx contains dev=true bypass"
+    $libPassed = $false
+  }
+
+  # Check NO payment unlock logic
+  $hasPaymentUnlock = $false
+  $paymentPatterns = @('unlockPro', 'grantPro')
+  foreach ($line in $pricingLines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $paymentPatterns) {
+      if ($line -match $pattern) {
+        $hasPaymentUnlock = $true
+        break
+      }
+    }
+    if ($hasPaymentUnlock) { break }
+  }
+  if (-not $hasPaymentUnlock) {
+    Add-Line "[OK] Pricing.jsx has no payment unlock logic"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx contains payment unlock logic"
+    $libPassed = $false
+  }
+
+  if ($libPassed) {
+    Add-Line "[OK] Pricing.jsx structure valid"
+  } else {
+    $pricingChecksPassed = $false
+  }
+} else {
+  Add-Line "[FAIL] Cannot read src/pages/Pricing.jsx"
+  $pricingChecksPassed = $false
+}
+
+if ($pricingChecksPassed) {
+  Add-Line "[PASS] Phase D S3: Pricing Page Entitlement Integration - All checks passed"
+} else {
+  Add-Line "[FAIL] Phase D S3: Pricing Page Entitlement Integration - Some checks failed"
+}
+
+Add-Line ""
 Add-Line "DNS check"
 try {
   $dnsOutput = nslookup global-earnings-radar.vercel.app 2>&1
