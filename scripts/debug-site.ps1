@@ -1233,6 +1233,222 @@ if ($clientChecksPassed) {
 }
 
 Add-Line ""
+Add-Line "Phase D S2: useEntitlement Hook Scaffold"
+
+$hookChecksPassed = $true
+
+# Check useEntitlement.js exists
+if (Test-Path "src/hooks/useEntitlement.js") {
+  Add-Line "[OK] src/hooks/useEntitlement.js exists"
+} else {
+  Add-Line "[FAIL] src/hooks/useEntitlement.js not found"
+  $hookChecksPassed = $false
+}
+
+# Read useEntitlement.js content
+$useEntitlement = Get-Content "src/hooks/useEntitlement.js" -Raw -ErrorAction SilentlyContinue
+
+if ($useEntitlement) {
+  $libPassed = $true
+  $lines = $useEntitlement -split "`n"
+
+  # Check useEntitlement export exists
+  if ($useEntitlement -match 'export.*function useEntitlement') {
+    Add-Line "[OK] useEntitlement.js exports useEntitlement function"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing useEntitlement export"
+    $libPassed = $false
+  }
+
+  # Check uses fetchEntitlementStatus
+  if ($useEntitlement -match 'fetchEntitlementStatus') {
+    Add-Line "[OK] useEntitlement.js uses fetchEntitlementStatus"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing fetchEntitlementStatus"
+    $libPassed = $false
+  }
+
+  # Check uses isAiLocked
+  if ($useEntitlement -match 'isAiLocked') {
+    Add-Line "[OK] useEntitlement.js uses isAiLocked"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing isAiLocked"
+    $libPassed = $false
+  }
+
+  # Check uses getFeatureAccess
+  if ($useEntitlement -match 'getFeatureAccess') {
+    Add-Line "[OK] useEntitlement.js uses getFeatureAccess"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing getFeatureAccess"
+    $libPassed = $false
+  }
+
+  # Check fallback currentTier: 'free'
+  if ($useEntitlement -match "currentTier.*'free'") {
+    Add-Line "[OK] useEntitlement.js has fallback currentTier: 'free'"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing fallback currentTier: 'free'"
+    $libPassed = $false
+  }
+
+  # Check fallback aiAccessEnabled: false
+  if ($useEntitlement -match 'aiAccessEnabled.*false') {
+    Add-Line "[OK] useEntitlement.js has fallback aiAccessEnabled: false"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing fallback aiAccessEnabled: false"
+    $libPassed = $false
+  }
+
+  # Check fallback entitlementMode: 'preview-only'
+  if ($useEntitlement -match 'entitlementMode.*preview-only') {
+    Add-Line "[OK] useEntitlement.js has fallback entitlementMode: 'preview-only'"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing fallback entitlementMode: 'preview-only'"
+    $libPassed = $false
+  }
+
+  # Check fallback paymentEnabled: false
+  if ($useEntitlement -match 'paymentEnabled.*false') {
+    Add-Line "[OK] useEntitlement.js has fallback paymentEnabled: false"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing fallback paymentEnabled: false"
+    $libPassed = $false
+  }
+
+  # Check fallback subscriptionEnabled: false
+  if ($useEntitlement -match 'subscriptionEnabled.*false') {
+    Add-Line "[OK] useEntitlement.js has fallback subscriptionEnabled: false"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js missing fallback subscriptionEnabled: false"
+    $libPassed = $false
+  }
+
+  # Check NO client-side storage (localStorage/sessionStorage)
+  $hasStorageUsage = $false
+  $storagePatterns = @(
+    'localStorage\.getItem',
+    'localStorage\.setItem',
+    'localStorage\.removeItem',
+    'localStorage\.clear',
+    'sessionStorage\.getItem',
+    'sessionStorage\.setItem',
+    'sessionStorage\.removeItem',
+    'sessionStorage\.clear'
+  )
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $storagePatterns) {
+      if ($line -match $pattern) {
+        $hasStorageUsage = $true
+        break
+      }
+    }
+    if ($hasStorageUsage) { break }
+  }
+  if (-not $hasStorageUsage) {
+    Add-Line "[OK] useEntitlement.js has no localStorage/sessionStorage usage"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js contains localStorage/sessionStorage usage"
+    $libPassed = $false
+  }
+
+  # Check NO query param bypass patterns
+  $hasQueryBypass = $false
+  $queryPatterns = @(
+    'window\.location\.search',
+    'URLSearchParams',
+    '\?dev=true',
+    '\?tier=pro',
+    '\?aiAccessEnabled=true',
+    '\?paymentStatus=success'
+  )
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $queryPatterns) {
+      if ($line -match $pattern) {
+        $hasQueryBypass = $true
+        break
+      }
+    }
+    if ($hasQueryBypass) { break }
+  }
+  if (-not $hasQueryBypass) {
+    Add-Line "[OK] useEntitlement.js has no query param bypass"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js contains query param bypass"
+    $libPassed = $false
+  }
+
+  # Check NO dev=true bypass
+  $hasDevBypass = $false
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    if ($line -match 'dev\s*=\s*true' -or $line -match '\?dev=true' -or $line -match 'dev=true') {
+      $hasDevBypass = $true
+      break
+    }
+  }
+  if (-not $hasDevBypass) {
+    Add-Line "[OK] useEntitlement.js has no dev=true bypass"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js contains dev=true bypass"
+    $libPassed = $false
+  }
+
+  # Check NO payment unlock logic
+  $hasPaymentUnlock = $false
+  $paymentPatterns = @('unlockPro', 'grantPro')
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $paymentPatterns) {
+      if ($line -match $pattern) {
+        $hasPaymentUnlock = $true
+        break
+      }
+    }
+    if ($hasPaymentUnlock) { break }
+  }
+  if (-not $hasPaymentUnlock) {
+    Add-Line "[OK] useEntitlement.js has no payment unlock logic"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js contains payment unlock logic"
+    $libPassed = $false
+  }
+
+  # Check does NOT call protected-ai-analysis API
+  if ($useEntitlement -notmatch 'protected-ai-analysis') {
+    Add-Line "[OK] useEntitlement.js does not call protected-ai-analysis"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js calls protected-ai-analysis"
+    $libPassed = $false
+  }
+
+  # Check returns safe fallback on error (no throw)
+  if ($useEntitlement -match 'INITIAL_ENTITLEMENT' -and $useEntitlement -match 'catch') {
+    Add-Line "[OK] useEntitlement.js returns safe fallback on error"
+  } else {
+    Add-Line "[FAIL] useEntitlement.js may throw errors to UI"
+    $libPassed = $false
+  }
+
+  if ($libPassed) {
+    Add-Line "[OK] useEntitlement.js structure valid"
+  } else {
+    $hookChecksPassed = $false
+  }
+} else {
+  Add-Line "[FAIL] Cannot read src/hooks/useEntitlement.js"
+  $hookChecksPassed = $false
+}
+
+if ($hookChecksPassed) {
+  Add-Line "[PASS] Phase D S2: useEntitlement Hook Scaffold - All checks passed"
+} else {
+  Add-Line "[FAIL] Phase D S2: useEntitlement Hook Scaffold - Some checks failed"
+}
+
+Add-Line ""
 Add-Line "DNS check"
 try {
   $dnsOutput = nslookup global-earnings-radar.vercel.app 2>&1
