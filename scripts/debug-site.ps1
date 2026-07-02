@@ -1630,6 +1630,240 @@ if ($pricingChecksPassed) {
 }
 
 Add-Line ""
+Add-Line "Phase D S4: Production Pricing Entitlement UI Verification"
+
+$prodPricingChecksPassed = $true
+$prodBaseUrl = "https://global-earnings-radar.vercel.app"
+
+# 1. Production Pricing route HTTP 200
+try {
+  $pricingResponse = Invoke-WebRequest -Uri "$prodBaseUrl/pricing" -UseBasicParsing -TimeoutSec 30
+  $pricingStatus = [int]$pricingResponse.StatusCode
+  if ($pricingStatus -eq 200) {
+    Add-Line "[OK] Production Pricing route - HTTP 200"
+  } else {
+    Add-Line "[FAIL] Production Pricing route - HTTP $pricingStatus (expected: 200)"
+    $prodPricingChecksPassed = $false
+  }
+} catch {
+  Add-Line "[FAIL] Production Pricing route - $($_.Exception.Message)"
+  $prodPricingChecksPassed = $false
+}
+
+# 2. Production entitlement API verification
+try {
+  $entitlementResponse = Invoke-WebRequest -Uri "$prodBaseUrl/api/entitlement-status" -UseBasicParsing -TimeoutSec 30
+  if ($entitlementResponse.StatusCode -eq 200) {
+    Add-Line "[OK] Production Entitlement Status API - HTTP 200"
+
+    $entitlementJson = $entitlementResponse.Content | ConvertFrom-Json
+
+    # Check currentTier = free
+    if ($entitlementJson.currentTier -eq "free") {
+      Add-Line "[OK] Production entitlement currentTier = 'free'"
+    } else {
+      Add-Line "[FAIL] Production entitlement currentTier = '$($entitlementJson.currentTier)' (expected: 'free')"
+      $prodPricingChecksPassed = $false
+    }
+
+    # Check entitlementMode = preview-only
+    if ($entitlementJson.entitlementMode -eq "preview-only") {
+      Add-Line "[OK] Production entitlement entitlementMode = 'preview-only'"
+    } else {
+      Add-Line "[FAIL] Production entitlement entitlementMode = '$($entitlementJson.entitlementMode)' (expected: 'preview-only')"
+      $prodPricingChecksPassed = $false
+    }
+
+    # Check aiAccessEnabled = false
+    if ($entitlementJson.aiAccessEnabled -eq $false) {
+      Add-Line "[OK] Production entitlement aiAccessEnabled = false"
+    } else {
+      Add-Line "[FAIL] Production entitlement aiAccessEnabled = $($entitlementJson.aiAccessEnabled) (expected: false)"
+      $prodPricingChecksPassed = $false
+    }
+
+    # Check paymentEnabled = false
+    if ($entitlementJson.paymentEnabled -eq $false) {
+      Add-Line "[OK] Production entitlement paymentEnabled = false"
+    } else {
+      Add-Line "[FAIL] Production entitlement paymentEnabled = $($entitlementJson.paymentEnabled) (expected: false)"
+      $prodPricingChecksPassed = $false
+    }
+
+    # Check subscriptionEnabled = false
+    if ($entitlementJson.subscriptionEnabled -eq $false) {
+      Add-Line "[OK] Production entitlement subscriptionEnabled = false"
+    } else {
+      Add-Line "[FAIL] Production entitlement subscriptionEnabled = $($entitlementJson.subscriptionEnabled) (expected: false)"
+      $prodPricingChecksPassed = $false
+    }
+
+    # Check featureAccess.aiEarningsAnalysis = pro-locked
+    if ($entitlementJson.featureAccess -and $entitlementJson.featureAccess.aiEarningsAnalysis -eq "pro-locked") {
+      Add-Line "[OK] Production featureAccess.aiEarningsAnalysis = 'pro-locked'"
+    } else {
+      Add-Line "[FAIL] Production featureAccess.aiEarningsAnalysis = '$($entitlementJson.featureAccess.aiEarningsAnalysis)' (expected: 'pro-locked')"
+      $prodPricingChecksPassed = $false
+    }
+
+    # Check featureAccess.exportReports = pro-locked
+    if ($entitlementJson.featureAccess -and $entitlementJson.featureAccess.exportReports -eq "pro-locked") {
+      Add-Line "[OK] Production featureAccess.exportReports = 'pro-locked'"
+    } else {
+      Add-Line "[FAIL] Production featureAccess.exportReports = '$($entitlementJson.featureAccess.exportReports)' (expected: 'pro-locked')"
+      $prodPricingChecksPassed = $false
+    }
+  } else {
+    Add-Line "[FAIL] Production Entitlement Status API - HTTP $($entitlementResponse.StatusCode) (expected: 200)"
+    $prodPricingChecksPassed = $false
+  }
+} catch {
+  Add-Line "[FAIL] Production Entitlement Status API - $($_.Exception.Message)"
+  $prodPricingChecksPassed = $false
+}
+
+# 3. Production protected-ai-analysis HTTP 403 locked with JSON body verification
+try {
+  $protectedResponse = Invoke-WebRequest -Uri "$prodBaseUrl/api/protected-ai-analysis" -UseBasicParsing -TimeoutSec 30
+  $protectedStatus = [int]$protectedResponse.StatusCode
+  Add-Line "[FAIL] Production protected-ai-analysis - HTTP $protectedStatus (expected: 403)"
+  $prodPricingChecksPassed = $false
+} catch {
+  if ($_.Exception.Response) {
+    $errorStatus = [int]$_.Exception.Response.StatusCode
+    if ($errorStatus -eq 403) {
+      Add-Line "[OK] Production protected-ai-analysis - HTTP 403 (locked)"
+
+      # Read and verify JSON response body
+      try {
+        $responseStream = $_.Exception.Response.GetResponseStream()
+        $buffer = New-Object byte[] 8192
+        $bytesRead = $responseStream.Read($buffer, 0, $buffer.Length)
+        $responseBody = [System.Text.Encoding]::UTF8.GetString($buffer, 0, $bytesRead)
+
+        if ($responseBody -and $responseBody.Trim().StartsWith("{")) {
+          $protectedJson = $responseBody | ConvertFrom-Json
+
+          # Check status = locked
+          if ($protectedJson.status -eq "locked") {
+            Add-Line "[OK] Production protected-ai-analysis status = 'locked'"
+          } else {
+            Add-Line "[FAIL] Production protected-ai-analysis status = '$($protectedJson.status)' (expected: 'locked')"
+            $prodPricingChecksPassed = $false
+          }
+
+          # Check featureKey = aiEarningsAnalysis
+          if ($protectedJson.featureKey -eq "aiEarningsAnalysis") {
+            Add-Line "[OK] Production protected-ai-analysis featureKey = 'aiEarningsAnalysis'"
+          } else {
+            Add-Line "[FAIL] Production protected-ai-analysis featureKey = '$($protectedJson.featureKey)' (expected: 'aiEarningsAnalysis')"
+            $prodPricingChecksPassed = $false
+          }
+
+          # Check currentTier = free
+          if ($protectedJson.currentTier -eq "free") {
+            Add-Line "[OK] Production protected-ai-analysis currentTier = 'free'"
+          } else {
+            Add-Line "[FAIL] Production protected-ai-analysis currentTier = '$($protectedJson.currentTier)' (expected: 'free')"
+            $prodPricingChecksPassed = $false
+          }
+
+          # Check requiredTier = pro
+          if ($protectedJson.requiredTier -eq "pro") {
+            Add-Line "[OK] Production protected-ai-analysis requiredTier = 'pro'"
+          } else {
+            Add-Line "[FAIL] Production protected-ai-analysis requiredTier = '$($protectedJson.requiredTier)' (expected: 'pro')"
+            $prodPricingChecksPassed = $false
+          }
+
+          # Check disclaimer present
+          if ($protectedJson.disclaimer) {
+            Add-Line "[OK] Production protected-ai-analysis has disclaimer"
+          } else {
+            Add-Line "[FAIL] Production protected-ai-analysis missing disclaimer"
+            $prodPricingChecksPassed = $false
+          }
+        } else {
+          Add-Line "[FAIL] Production protected-ai-analysis response is not valid JSON"
+          $prodPricingChecksPassed = $false
+        }
+      } catch {
+        Add-Line "[FAIL] Production protected-ai-analysis - Could not read response body: $($_.Exception.Message)"
+        $prodPricingChecksPassed = $false
+      }
+    } else {
+      Add-Line "[FAIL] Production protected-ai-analysis - HTTP $errorStatus (expected: 403)"
+      $prodPricingChecksPassed = $false
+    }
+  } else {
+    Add-Line "[FAIL] Production protected-ai-analysis - $($_.Exception.Message)"
+    $prodPricingChecksPassed = $false
+  }
+}
+
+# 4. Source-level guard verification for Pricing.jsx
+$pricingSource = Get-Content "src/pages/Pricing.jsx" -Raw -ErrorAction SilentlyContinue
+if ($pricingSource) {
+  $sourcePassed = $true
+
+  # Check does NOT contain "Available" for Pro/AI access
+  if ($pricingSource -notmatch "'Available'" -or $pricingSource -match "'Pro locked") {
+    $availableLines = $pricingSource -split "`n" | Where-Object { $_ -match "'Available'" -and $_ -match "entitlement-status|aiLocked|AI Access" }
+    if (-not $availableLines) {
+      Add-Line "[OK] Pricing.jsx source does not display Available for Pro/AI access"
+    } else {
+      Add-Line "[FAIL] Pricing.jsx source displays Available for Pro/AI access"
+      $sourcePassed = $false
+    }
+  }
+
+  # Check contains "Pro locked / Not active"
+  if ($pricingSource -match 'Pro locked / Not active') {
+    Add-Line "[OK] Pricing.jsx source contains 'Pro locked / Not active'"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx source missing 'Pro locked / Not active'"
+    $sourcePassed = $false
+  }
+
+  # Check contains "AI analysis locked"
+  if ($pricingSource -match 'AI analysis locked') {
+    Add-Line "[OK] Pricing.jsx source contains 'AI analysis locked'"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx source missing 'AI analysis locked'"
+    $sourcePassed = $false
+  }
+
+  # Check contains "Payment disabled"
+  if ($pricingSource -match 'Payment disabled') {
+    Add-Line "[OK] Pricing.jsx source contains 'Payment disabled'"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx source missing 'Payment disabled'"
+    $sourcePassed = $false
+  }
+
+  # Check contains "Subscription disabled"
+  if ($pricingSource -match 'Subscription disabled') {
+    Add-Line "[OK] Pricing.jsx source contains 'Subscription disabled'"
+  } else {
+    Add-Line "[FAIL] Pricing.jsx source missing 'Subscription disabled'"
+    $sourcePassed = $false
+  }
+
+  if (-not $sourcePassed) {
+    $prodPricingChecksPassed = $false
+  }
+} else {
+  Add-Line "[FAIL] Cannot read src/pages/Pricing.jsx"
+  $prodPricingChecksPassed = $false
+}
+
+if ($prodPricingChecksPassed) {
+  Add-Line "[PASS] Phase D S4: Production Pricing Entitlement UI Verification - All checks passed"
+} else {
+  Add-Line "[FAIL] Phase D S4: Production Pricing Entitlement UI Verification - Some checks failed"
+}
+
+Add-Line ""
 Add-Line "DNS check"
 try {
   $dnsOutput = nslookup global-earnings-radar.vercel.app 2>&1
