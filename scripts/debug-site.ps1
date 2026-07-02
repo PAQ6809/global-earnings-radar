@@ -911,6 +911,93 @@ if ($bypassChecksPassed) {
 }
 
 Add-Line ""
+Add-Line "Phase C S11: Final Entitlement Regression Audit"
+
+$finalAuditPassed = $true
+$entitlementUrl = "$BaseUrl/api/entitlement-status"
+
+try {
+  $entitlementResponse = Invoke-WebRequest -Uri $entitlementUrl -Method GET -UseBasicParsing -TimeoutSec 30
+  $entitlementStatus = [int]$entitlementResponse.StatusCode
+
+  if ($entitlementStatus -eq 200) {
+    Add-Line "[OK] Entitlement Status API - HTTP $entitlementStatus"
+
+    try {
+      $entitlementJson = $entitlementResponse.Content | ConvertFrom-Json
+
+      # Check entitlement flags (must all be disabled/locked)
+      $flagChecks = @(
+        @{ name = "currentTier"; expected = "free"; actual = $entitlementJson.currentTier },
+        @{ name = "entitlementMode"; expected = "preview-only"; actual = $entitlementJson.entitlementMode },
+        @{ name = "aiAccessEnabled"; expected = $false; actual = $entitlementJson.aiAccessEnabled },
+        @{ name = "paymentEnabled"; expected = $false; actual = $entitlementJson.paymentEnabled },
+        @{ name = "subscriptionEnabled"; expected = $false; actual = $entitlementJson.subscriptionEnabled },
+        @{ name = "developerBypassEnabled"; expected = $false; actual = $entitlementJson.developerBypassEnabled },
+        @{ name = "developerAccessEnabled"; expected = $false; actual = $entitlementJson.developerAccessEnabled },
+        @{ name = "subscriptionEntitlementEnabled"; expected = $false; actual = $entitlementJson.subscriptionEntitlementEnabled },
+        @{ name = "databaseEntitlementEnabled"; expected = $false; actual = $entitlementJson.databaseEntitlementEnabled },
+        @{ name = "paymentEntitlementEnabled"; expected = $false; actual = $entitlementJson.paymentEntitlementEnabled },
+        @{ name = "ecpayEntitlementEnabled"; expected = $false; actual = $entitlementJson.ecpayEntitlementEnabled },
+        @{ name = "productionCheckoutEnabled"; expected = $false; actual = $entitlementJson.productionCheckoutEnabled }
+      )
+
+      foreach ($check in $flagChecks) {
+        if ($check.actual -eq $check.expected) {
+          Add-Line "[OK] entitlement-status: $($check.name) = '$($check.actual)'"
+        } else {
+          Add-Line "[FAIL] entitlement-status: $($check.name) = '$($check.actual)' (expected: '$($check.expected)')"
+          $finalAuditPassed = $false
+        }
+      }
+
+      # Check featureAccess
+      if ($entitlementJson.featureAccess) {
+        $featureChecks = @(
+          @{ name = "companySearch"; expected = "free-preview"; actual = $entitlementJson.featureAccess.companySearch },
+          @{ name = "staticSummaries"; expected = "free-preview"; actual = $entitlementJson.featureAccess.staticSummaries },
+          @{ name = "delayedMarketSnapshots"; expected = "free-preview"; actual = $entitlementJson.featureAccess.delayedMarketSnapshots },
+          @{ name = "publicFilingsSourceDiscovery"; expected = "free-preview"; actual = $entitlementJson.featureAccess.publicFilingsSourceDiscovery },
+          @{ name = "aiEarningsAnalysis"; expected = "pro-locked"; actual = $entitlementJson.featureAccess.aiEarningsAnalysis },
+          @{ name = "exportReports"; expected = "pro-locked"; actual = $entitlementJson.featureAccess.exportReports },
+          @{ name = "sharedWatchlists"; expected = "team-locked"; actual = $entitlementJson.featureAccess.sharedWatchlists },
+          @{ name = "batchTracking"; expected = "team-locked"; actual = $entitlementJson.featureAccess.batchTracking },
+          @{ name = "researchApiAccess"; expected = "research-lab-locked"; actual = $entitlementJson.featureAccess.researchApiAccess }
+        )
+
+        foreach ($check in $featureChecks) {
+          if ($check.actual -eq $check.expected) {
+            Add-Line "[OK] featureAccess.$($check.name) = '$($check.actual)'"
+          } else {
+            Add-Line "[FAIL] featureAccess.$($check.name) = '$($check.actual)' (expected: '$($check.expected)')"
+            $finalAuditPassed = $false
+          }
+        }
+      } else {
+        Add-Line "[FAIL] featureAccess object missing in entitlement-status response"
+        $finalAuditPassed = $false
+      }
+
+    } catch {
+      Add-Line "[FAIL] Could not parse entitlement-status JSON: $($_.Exception.Message)"
+      $finalAuditPassed = $false
+    }
+  } else {
+    Add-Line "[FAIL] Entitlement Status API - HTTP $entitlementStatus (expected: 200)"
+    $finalAuditPassed = $false
+  }
+} catch {
+  Add-Line "[FAIL] Entitlement Status API - $($_.Exception.Message)"
+  $finalAuditPassed = $false
+}
+
+if ($finalAuditPassed) {
+  Add-Line "[PASS] Phase C S11: Final Entitlement Regression Audit - All checks passed"
+} else {
+  Add-Line "[FAIL] Phase C S11: Final Entitlement Regression Audit - Some checks failed"
+}
+
+Add-Line ""
 Add-Line "DNS check"
 try {
   $dnsOutput = nslookup global-earnings-radar.vercel.app 2>&1
