@@ -998,6 +998,241 @@ if ($finalAuditPassed) {
 }
 
 Add-Line ""
+Add-Line "Phase D S1: Frontend Entitlement Client Scaffold"
+
+$clientChecksPassed = $true
+
+# Check entitlementClient.js exists
+if (Test-Path "src/lib/entitlementClient.js") {
+  Add-Line "[OK] src/lib/entitlementClient.js exists"
+} else {
+  Add-Line "[FAIL] src/lib/entitlementClient.js not found"
+  $clientChecksPassed = $false
+}
+
+# Read entitlementClient.js content
+$entitlementClient = Get-Content "src/lib/entitlementClient.js" -Raw -ErrorAction SilentlyContinue
+
+if ($entitlementClient) {
+  $libPassed = $true
+  $lines = $entitlementClient -split "`n"
+
+  # Check fetchEntitlementStatus exists
+  if ($entitlementClient -match 'export.*fetchEntitlementStatus') {
+    Add-Line "[OK] entitlementClient.js exports fetchEntitlementStatus"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fetchEntitlementStatus"
+    $libPassed = $false
+  }
+
+  # Check isAiLocked exists
+  if ($entitlementClient -match 'export.*isAiLocked') {
+    Add-Line "[OK] entitlementClient.js exports isAiLocked"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing isAiLocked"
+    $libPassed = $false
+  }
+
+  # Check getFeatureAccess exists
+  if ($entitlementClient -match 'export.*getFeatureAccess') {
+    Add-Line "[OK] entitlementClient.js exports getFeatureAccess"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing getFeatureAccess"
+    $libPassed = $false
+  }
+
+  # Check fetch('/api/entitlement-status') URL
+  if ($entitlementClient -match '/api/entitlement-status') {
+    Add-Line "[OK] entitlementClient.js uses fetch('/api/entitlement-status')"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fetch('/api/entitlement-status')"
+    $libPassed = $false
+  }
+
+  # Check fallback entitlementMode = 'preview-only'
+  if ($entitlementClient -match "entitlementMode.*preview-only") {
+    Add-Line "[OK] entitlementClient.js has fallback entitlementMode: 'preview-only'"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fallback entitlementMode: 'preview-only'"
+    $libPassed = $false
+  }
+
+  # Check fallback paymentEnabled = false
+  if ($entitlementClient -match "paymentEnabled\s*:\s*false") {
+    Add-Line "[OK] entitlementClient.js has fallback paymentEnabled: false"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fallback paymentEnabled: false"
+    $libPassed = $false
+  }
+
+  # Check fallback subscriptionEnabled = false
+  if ($entitlementClient -match "subscriptionEnabled\s*:\s*false") {
+    Add-Line "[OK] entitlementClient.js has fallback subscriptionEnabled: false"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fallback subscriptionEnabled: false"
+    $libPassed = $false
+  }
+
+  # Check isAiLocked uses aiAccessEnabled !== true pattern
+  if ($entitlementClient -match "aiAccessEnabled\s*!==\s*true") {
+    Add-Line "[OK] entitlementClient.js isAiLocked uses aiAccessEnabled !== true"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js isAiLocked should use aiAccessEnabled !== true"
+    $libPassed = $false
+  }
+
+  # Check getFeatureAccess returns 'locked' when missing data
+  $checkPattern = "(?s)if.*!entitlement.*return.*locked"
+  if ($entitlementClient -match $checkPattern) {
+    Add-Line "[OK] entitlementClient.js getFeatureAccess returns locked when missing data"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js getFeatureAccess missing locked fallback"
+    Add-Line "      Debug: Pattern was $checkPattern"
+    $libPassed = $false
+  }
+
+  # Check fallback has currentTier: 'free'
+  if ($entitlementClient -match "currentTier.*'free'") {
+    Add-Line "[OK] entitlementClient.js has fallback currentTier: 'free'"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fallback currentTier: 'free'"
+    $libPassed = $false
+  }
+
+  # Check fallback has aiAccessEnabled: false
+  if ($entitlementClient -match 'aiAccessEnabled.*false') {
+    Add-Line "[OK] entitlementClient.js has fallback aiAccessEnabled: false"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fallback aiAccessEnabled: false"
+    $libPassed = $false
+  }
+
+  # Check NO client-side storage (localStorage/sessionStorage)
+  # Only flag actual method calls, not comments
+  $hasStorageUsage = $false
+  $storagePatterns = @(
+    'localStorage\.getItem',
+    'localStorage\.setItem',
+    'localStorage\.removeItem',
+    'localStorage\.clear',
+    'sessionStorage\.getItem',
+    'sessionStorage\.setItem',
+    'sessionStorage\.removeItem',
+    'sessionStorage\.clear'
+  )
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $storagePatterns) {
+      if ($line -match $pattern) {
+        $hasStorageUsage = $true
+        break
+      }
+    }
+    if ($hasStorageUsage) { break }
+  }
+  if (-not $hasStorageUsage) {
+    Add-Line "[OK] entitlementClient.js has no localStorage/sessionStorage usage"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js contains localStorage/sessionStorage usage"
+    $libPassed = $false
+  }
+
+  # Check NO query param bypass patterns
+  $hasQueryBypass = $false
+  $queryPatterns = @(
+    'window\.location\.search',
+    'URLSearchParams',
+    '\?dev=true',
+    '\?tier=pro',
+    '\?aiAccessEnabled=true',
+    '\?paymentStatus=success'
+  )
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $queryPatterns) {
+      if ($line -match $pattern) {
+        $hasQueryBypass = $true
+        break
+      }
+    }
+    if ($hasQueryBypass) { break }
+  }
+  if (-not $hasQueryBypass) {
+    Add-Line "[OK] entitlementClient.js has no query param bypass"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js contains query param bypass"
+    $libPassed = $false
+  }
+
+  # Check NO dev=true bypass (skip comments)
+  $hasDevBypass = $false
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    if ($line -match 'dev\s*=\s*true' -or $line -match '\?dev=true' -or $line -match 'dev=true') {
+      $hasDevBypass = $true
+      break
+    }
+  }
+  if (-not $hasDevBypass) {
+    Add-Line "[OK] entitlementClient.js has no dev=true bypass"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js contains dev=true bypass"
+    $libPassed = $false
+  }
+
+  # Check NO payment unlock logic
+  $hasPaymentUnlock = $false
+  $paymentPatterns = @('unlockPro', 'grantPro')
+  foreach ($line in $lines) {
+    if ($line -match '^\s*(//|/\*|\*)' -or $line -match '^\s*\*') { continue }
+    foreach ($pattern in $paymentPatterns) {
+      if ($line -match $pattern) {
+        $hasPaymentUnlock = $true
+        break
+      }
+    }
+    if ($hasPaymentUnlock) { break }
+  }
+  if (-not $hasPaymentUnlock) {
+    Add-Line "[OK] entitlementClient.js has no payment unlock logic"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js contains payment unlock logic"
+    $libPassed = $false
+  }
+
+  # Check uses fetch API
+  if ($entitlementClient -match "fetch\(") {
+    Add-Line "[OK] entitlementClient.js uses fetch API"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing fetch API"
+    $libPassed = $false
+  }
+
+  # Check returns safe fallback on error
+  if ($entitlementClient -match 'DEFAULT_ENTITLEMENT' -or ($entitlementClient -match 'currentTier.*free' -and $entitlementClient -match 'catch')) {
+    Add-Line "[OK] entitlementClient.js returns safe fallback on error"
+  } else {
+    Add-Line "[FAIL] entitlementClient.js missing safe fallback"
+    $libPassed = $false
+  }
+
+  if ($libPassed) {
+    Add-Line "[OK] entitlementClient.js structure valid"
+  } else {
+    $clientChecksPassed = $false
+  }
+} else {
+  Add-Line "[FAIL] Cannot read src/lib/entitlementClient.js"
+  $clientChecksPassed = $false
+}
+
+if ($clientChecksPassed) {
+  Add-Line "[PASS] Phase D S1: Frontend Entitlement Client Scaffold - All checks passed"
+} else {
+  Add-Line "[FAIL] Phase D S1: Frontend Entitlement Client Scaffold - Some checks failed"
+}
+
+Add-Line ""
 Add-Line "DNS check"
 try {
   $dnsOutput = nslookup global-earnings-radar.vercel.app 2>&1
