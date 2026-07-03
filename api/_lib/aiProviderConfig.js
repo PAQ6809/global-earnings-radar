@@ -1,12 +1,12 @@
 ﻿/**
  * Server-side AI provider configuration.
  *
- * NVIDIA GLM-5.2 is the preferred provider for future Pro-only AI analysis.
+ * Claude is the preferred provider for future Pro-only AI earnings analysis.
  * This file must remain server-side only.
  */
 
 export function getPreferredAiProvider() {
-  return process.env.AI_PROVIDER || 'nvidia'
+  return process.env.AI_PROVIDER || 'anthropic'
 }
 
 function toNumber(value, fallback) {
@@ -21,6 +21,11 @@ export function getAiProviderConfig() {
     provider,
     maxTokens: toNumber(process.env.AI_MAX_TOKENS, 4096),
     temperature: toNumber(process.env.AI_TEMPERATURE, 0.2),
+    anthropic: {
+      baseUrl: process.env.ANTHROPIC_BASE_URL || 'https://api.anthropic.com/v1',
+      model: process.env.ANTHROPIC_MODEL || 'claude-sonnet-4-5',
+      apiKey: process.env.ANTHROPIC_API_KEY || '',
+    },
     nvidia: {
       baseUrl: process.env.NVIDIA_BASE_URL || 'https://integrate.api.nvidia.com/v1',
       model: process.env.NVIDIA_MODEL || 'z-ai/glm-5.2',
@@ -36,6 +41,11 @@ export function getPublicAiProviderConfig() {
     provider: config.provider,
     maxTokens: config.maxTokens,
     temperature: config.temperature,
+    anthropic: {
+      baseUrl: config.anthropic.baseUrl,
+      model: config.anthropic.model,
+      apiKeyConfigured: Boolean(config.anthropic.apiKey),
+    },
     nvidia: {
       baseUrl: config.nvidia.baseUrl,
       model: config.nvidia.model,
