@@ -1864,13 +1864,14 @@ if ($prodPricingChecksPassed) {
 }
 
 
-Add-Line ""
-Add-Line "Phase Claude P1: Preferred Claude Provider Scaffold"
 
-$claudeChecksPassed = $true
+Add-Line ""
+Add-Line "Phase CMINI P1: Preferred CMINI Provider Scaffold"
+
+$cminiChecksPassed = $true
 
 $aiConfigPath = "api/_lib/aiProviderConfig.js"
-$anthropicProviderPath = "api/_lib/anthropicProvider.js"
+$cminiProviderPath = "api/_lib/cminiProvider.js"
 $protectedAiPath = "api/protected-ai-analysis.js"
 $pricingPath = "src/pages/Pricing.jsx"
 $envExamplePath = ".env.example"
@@ -1880,91 +1881,77 @@ if (Test-Path $aiConfigPath) {
   $aiConfig = Get-Content $aiConfigPath -Raw
 } else {
   Add-Line "[FAIL] aiProviderConfig.js missing"
-  $claudeChecksPassed = $false
+  $cminiChecksPassed = $false
   $aiConfig = ""
 }
 
-if (Test-Path $anthropicProviderPath) {
-  Add-Line "[OK] anthropicProvider.js exists"
-  $anthropicProvider = Get-Content $anthropicProviderPath -Raw
+if (Test-Path $cminiProviderPath) {
+  Add-Line "[OK] cminiProvider.js exists"
+  $cminiProvider = Get-Content $cminiProviderPath -Raw
 } else {
-  Add-Line "[FAIL] anthropicProvider.js missing"
-  $claudeChecksPassed = $false
-  $anthropicProvider = ""
+  Add-Line "[FAIL] cminiProvider.js missing"
+  $cminiChecksPassed = $false
+  $cminiProvider = ""
 }
 
-if ($aiConfig -match "process\.env\.AI_PROVIDER\s*\|\|\s*'anthropic'" -or $aiConfig -match 'process\.env\.AI_PROVIDER\s*\|\|\s*"anthropic"') {
-  Add-Line "[OK] preferred/default provider is anthropic"
+if ($aiConfig -match "process\.env\.AI_PROVIDER\s*\|\|\s*'cmini'" -or $aiConfig -match 'process\.env\.AI_PROVIDER\s*\|\|\s*"cmini"') {
+  Add-Line "[OK] preferred/default provider is cmini"
 } else {
-  Add-Line "[FAIL] preferred/default provider is not anthropic"
-  $claudeChecksPassed = $false
+  Add-Line "[FAIL] preferred/default provider is not cmini"
+  $cminiChecksPassed = $false
 }
 
 $envExample = Get-Content $envExamplePath -Raw -ErrorAction SilentlyContinue
 
-if ($envExample -match "AI_PROVIDER=anthropic") {
-  Add-Line "[OK] .env.example has AI_PROVIDER=anthropic"
+if ($envExample -match "AI_PROVIDER=cmini") {
+  Add-Line "[OK] .env.example has AI_PROVIDER=cmini"
 } else {
-  Add-Line "[FAIL] .env.example missing AI_PROVIDER=anthropic"
-  $claudeChecksPassed = $false
+  Add-Line "[FAIL] .env.example missing AI_PROVIDER=cmini"
+  $cminiChecksPassed = $false
 }
 
-if ($envExample -match "ANTHROPIC_API_KEY=\s*(\r?\n|$)") {
-  Add-Line "[OK] .env.example has blank ANTHROPIC_API_KEY placeholder"
+if ($envExample -match "CMINI_API_KEY=\s*(\r?\n|$)") {
+  Add-Line "[OK] .env.example has blank CMINI_API_KEY placeholder"
 } else {
-  Add-Line "[FAIL] .env.example ANTHROPIC_API_KEY should be blank"
-  $claudeChecksPassed = $false
+  Add-Line "[FAIL] .env.example CMINI_API_KEY should be blank"
+  $cminiChecksPassed = $false
 }
 
 if ($envExample -notmatch "sk-ant" -and $envExample -notmatch "sk-[A-Za-z0-9]{20,}" -and $envExample -notmatch "nvapi-[A-Za-z0-9]" -and $envExample -notmatch "ngc[A-Za-z0-9_-]{20,}") {
   Add-Line "[OK] .env.example has no real secret-looking values"
 } else {
   Add-Line "[FAIL] .env.example may contain real secret-looking values"
-  $claudeChecksPassed = $false
+  $cminiChecksPassed = $false
 }
 
-if ($anthropicProvider -match "/messages") {
-  Add-Line "[OK] anthropicProvider.js posts to /messages"
+if ($cminiProvider -match "/chat/completions") {
+  Add-Line "[OK] cminiProvider.js posts to /chat/completions"
 } else {
-  Add-Line "[FAIL] anthropicProvider.js missing /messages"
-  $claudeChecksPassed = $false
+  Add-Line "[FAIL] cminiProvider.js missing /chat/completions"
+  $cminiChecksPassed = $false
 }
 
-if ($anthropicProvider -match "x-api-key") {
-  Add-Line "[OK] anthropicProvider.js uses x-api-key"
+if ($cminiProvider -match "Authorization" -and $cminiProvider -match "Bearer") {
+  Add-Line "[OK] cminiProvider.js supports Authorization Bearer when CMINI_API_KEY is set"
 } else {
-  Add-Line "[FAIL] anthropicProvider.js missing x-api-key"
-  $claudeChecksPassed = $false
-}
-
-if ($anthropicProvider -match "anthropic-version") {
-  Add-Line "[OK] anthropicProvider.js uses anthropic-version"
-} else {
-  Add-Line "[FAIL] anthropicProvider.js missing anthropic-version"
-  $claudeChecksPassed = $false
-}
-
-if ($anthropicProvider -match "MISSING_ANTHROPIC_API_KEY" -or $anthropicProvider -match "Missing ANTHROPIC_API_KEY") {
-  Add-Line "[OK] anthropicProvider.js handles missing ANTHROPIC_API_KEY"
-} else {
-  Add-Line "[FAIL] anthropicProvider.js missing ANTHROPIC_API_KEY error handling"
-  $claudeChecksPassed = $false
+  Add-Line "[FAIL] cminiProvider.js missing optional Authorization Bearer support"
+  $cminiChecksPassed = $false
 }
 
 foreach ($statusCode in @("401", "403", "404", "429")) {
-  if ($anthropicProvider -match $statusCode) {
-    Add-Line "[OK] anthropicProvider.js handles HTTP $statusCode"
+  if ($cminiProvider -match $statusCode) {
+    Add-Line "[OK] cminiProvider.js handles HTTP $statusCode"
   } else {
-    Add-Line "[FAIL] anthropicProvider.js missing HTTP $statusCode handling"
-    $claudeChecksPassed = $false
+    Add-Line "[FAIL] cminiProvider.js missing HTTP $statusCode handling"
+    $cminiChecksPassed = $false
   }
 }
 
-if ($anthropicProvider -match "ANTHROPIC_EMPTY_RESPONSE" -or $anthropicProvider -match "empty.*response") {
-  Add-Line "[OK] anthropicProvider.js handles empty response"
+if ($cminiProvider -match "CMINI_EMPTY_RESPONSE" -or $cminiProvider -match "empty.*response") {
+  Add-Line "[OK] cminiProvider.js handles empty response"
 } else {
-  Add-Line "[FAIL] anthropicProvider.js missing empty response handling"
-  $claudeChecksPassed = $false
+  Add-Line "[FAIL] cminiProvider.js missing empty response handling"
+  $cminiChecksPassed = $false
 }
 
 $frontendFiles = Get-ChildItem -Path "src" -Recurse -File -Include *.js,*.jsx,*.ts,*.tsx -ErrorAction SilentlyContinue
@@ -1972,7 +1959,7 @@ $frontendSecretLeak = $false
 
 foreach ($file in $frontendFiles) {
   $content = Get-Content $file.FullName -Raw -ErrorAction SilentlyContinue
-  if ($content -match "ANTHROPIC_API_KEY" -or $content -match "NVIDIA_API_KEY") {
+  if ($content -match "CMINI_API_KEY" -or $content -match "ANTHROPIC_API_KEY" -or $content -match "NVIDIA_API_KEY") {
     $frontendSecretLeak = $true
     Add-Line "[FAIL] Frontend file references provider API key: $($file.FullName)"
     break
@@ -1982,7 +1969,7 @@ foreach ($file in $frontendFiles) {
 if (-not $frontendSecretLeak) {
   Add-Line "[OK] no provider API key reference in frontend files"
 } else {
-  $claudeChecksPassed = $false
+  $cminiChecksPassed = $false
 }
 
 $protectedAi = Get-Content $protectedAiPath -Raw -ErrorAction SilentlyContinue
@@ -1991,21 +1978,28 @@ if ($protectedAi -match "locked") {
   Add-Line "[OK] protected-ai-analysis.js still returns locked status"
 } else {
   Add-Line "[FAIL] protected-ai-analysis.js locked status not found"
-  $claudeChecksPassed = $false
+  $cminiChecksPassed = $false
+}
+
+if ($protectedAi -notmatch "cminiProvider" -and $protectedAi -notmatch "callCminiChatCompletion") {
+  Add-Line "[OK] protected-ai-analysis.js does not import CMINI provider yet"
+} else {
+  Add-Line "[FAIL] protected-ai-analysis.js imports CMINI provider too early"
+  $cminiChecksPassed = $false
 }
 
 if ($protectedAi -notmatch "anthropicProvider" -and $protectedAi -notmatch "callAnthropicMessages") {
   Add-Line "[OK] protected-ai-analysis.js does not import Claude provider yet"
 } else {
   Add-Line "[FAIL] protected-ai-analysis.js imports Claude provider too early"
-  $claudeChecksPassed = $false
+  $cminiChecksPassed = $false
 }
 
 if ($protectedAi -notmatch "nvidiaProvider" -and $protectedAi -notmatch "callNvidiaChatCompletion") {
   Add-Line "[OK] protected-ai-analysis.js does not import NVIDIA provider yet"
 } else {
   Add-Line "[FAIL] protected-ai-analysis.js imports NVIDIA provider too early"
-  $claudeChecksPassed = $false
+  $cminiChecksPassed = $false
 }
 
 $pricingSource = Get-Content $pricingPath -Raw -ErrorAction SilentlyContinue
@@ -2014,10 +2008,10 @@ if ($pricingSource -match "Pro locked / Not active" -and $pricingSource -match "
   Add-Line "[OK] Pricing.jsx remains locked-preview only"
 } else {
   Add-Line "[FAIL] Pricing.jsx locked-preview guard failed"
-  $claudeChecksPassed = $false
+  $cminiChecksPassed = $false
 }
 
-$allChangedSource = @($aiConfig, $anthropicProvider, $protectedAi, $pricingSource) -join "`n"
+$allChangedSource = @($aiConfig, $cminiProvider, $protectedAi, $pricingSource) -join "`n"
 $forbiddenPatterns = @(
   "localStorage\.getItem",
   "localStorage\.setItem",
@@ -2036,14 +2030,14 @@ $forbiddenPatterns = @(
 foreach ($pattern in $forbiddenPatterns) {
   if ($allChangedSource -match $pattern) {
     Add-Line "[FAIL] forbidden bypass pattern found: $pattern"
-    $claudeChecksPassed = $false
+    $cminiChecksPassed = $false
   }
 }
 
-if ($claudeChecksPassed) {
-  Add-Line "[PASS] Phase Claude P1: Preferred Claude Provider Scaffold - All checks passed"
+if ($cminiChecksPassed) {
+  Add-Line "[PASS] Phase CMINI P1: Preferred CMINI Provider Scaffold - All checks passed"
 } else {
-  Add-Line "[FAIL] Phase Claude P1: Preferred Claude Provider Scaffold - Some checks failed"
+  Add-Line "[FAIL] Phase CMINI P1: Preferred CMINI Provider Scaffold - Some checks failed"
 }
 
 Add-Line ""
@@ -2067,6 +2061,7 @@ try {
 $results | Set-Content $OutputPath -Encoding UTF8
 Add-Line ""
 Add-Line "Saved debug output to $OutputPath"
+
 
 
 
