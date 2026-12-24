@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  base: './',
+  // 用絕對路徑：直接開 /company/NVDA 這類深層網址時，./assets 會被解析成 /company/assets 而載不到
+  base: '/',
   build: {
     rollupOptions: {
       output: {
