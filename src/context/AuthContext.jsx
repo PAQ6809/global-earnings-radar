@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react'
-import { supabase, isSupabaseConfigured } from '../lib/supabaseClient'
+import { getSupabaseClient, isSupabaseConfigured } from '../lib/supabaseClient'
 
 /**
  * AuthContext - Provides authentication state and methods
@@ -18,30 +18,45 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     // If Supabase is not configured, skip auth initialization
-    if (!supabase) {
+    if (!isSupabaseConfigured) {
       setLoading(false)
       return
     }
 
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setUser(session?.user ?? null)
-      setLoading(false)
-    })
+    let cancelled = false
+    let subscription = null
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {
+    getSupabaseClient().then((supabase) => {
+      if (cancelled || !supabase) {
+        setLoading(false)
+        return
+      }
+
+      // Get initial session
+      supabase.auth.getSession().then(({ data: { session } }) => {
+        if (cancelled) return
         setSession(session)
         setUser(session?.user ?? null)
-      }
-    )
+        setLoading(false)
+      })
 
-    return () => subscription.unsubscribe()
+      // Listen for auth changes
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        setSession(session)
+        setUser(session?.user ?? null)
+      })
+      subscription = data.subscription
+      if (cancelled) subscription.unsubscribe()
+    })
+
+    return () => {
+      cancelled = true
+      if (subscription) subscription.unsubscribe()
+    }
   }, [])
 
   const signInWithGoogle = async () => {
+    const supabase = await getSupabaseClient()
     if (!supabase) {
       console.warn('Supabase not configured - sign in disabled')
       return { error: new Error('Authentication not configured') }
@@ -55,6 +70,7 @@ export function AuthProvider({ children }) {
   }
 
   const signOut = async () => {
+    const supabase = await getSupabaseClient()
     if (!supabase) {
       console.warn('Supabase not configured - sign out disabled')
       return { error: new Error('Authentication not configured') }

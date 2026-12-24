@@ -1,27 +1,29 @@
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import { Routes, Route, Link } from 'react-router-dom'
 import { DarkModeProvider } from './context/DarkModeContext'
 import { AuthProvider } from './context/AuthContext'
 import Landing from './pages/Landing'
-import Company from './pages/Company'
-import Sector from './pages/Sector'
-import Glossary from './pages/Glossary'
-import Research from './pages/Research'
-import Compare from './pages/Compare'
-import Watchlist from './pages/Watchlist'
-import Market from './pages/Market'
-import Pricing from './pages/Pricing'
-import PaymentSuccess from './pages/PaymentSuccess'
-import PaymentCancel from './pages/PaymentCancel'
-import Waitlist from './pages/Waitlist'
-import Privacy from './pages/Privacy'
-import Terms from './pages/Terms'
-import SiteDisclaimer from './pages/SiteDisclaimer'
-import NotFound from './pages/NotFound'
 import Footer from './components/Footer'
 import Disclaimer from './components/Disclaimer'
 import DarkModeToggle from './components/DarkModeToggle'
 import Search from './components/Search'
+
+// 非首頁路由改為按需載入，縮小首頁 JS（code splitting）
+const Company = lazy(() => import('./pages/Company'))
+const Sector = lazy(() => import('./pages/Sector'))
+const Glossary = lazy(() => import('./pages/Glossary'))
+const Research = lazy(() => import('./pages/Research'))
+const Compare = lazy(() => import('./pages/Compare'))
+const Watchlist = lazy(() => import('./pages/Watchlist'))
+const Market = lazy(() => import('./pages/Market'))
+const Pricing = lazy(() => import('./pages/Pricing'))
+const PaymentSuccess = lazy(() => import('./pages/PaymentSuccess'))
+const PaymentCancel = lazy(() => import('./pages/PaymentCancel'))
+const Waitlist = lazy(() => import('./pages/Waitlist'))
+const Privacy = lazy(() => import('./pages/Privacy'))
+const Terms = lazy(() => import('./pages/Terms'))
+const SiteDisclaimer = lazy(() => import('./pages/SiteDisclaimer'))
+const NotFound = lazy(() => import('./pages/NotFound'))
 
 // Liquid Gradient Background Component
 function GradientBackground() {
@@ -109,6 +111,7 @@ function AppContent() {
       <Navbar />
 
       <main className="main-content">
+        <Suspense fallback={<div className="route-loading" role="status" aria-live="polite">Loading…</div>}>
         <Routes>
           <Route path="/" element={<Landing />} />
           <Route path="/company/:ticker" element={<Company />} />
@@ -127,6 +130,7 @@ function AppContent() {
           <Route path="/disclaimer" element={<SiteDisclaimer />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </Suspense>
       </main>
 
       <Disclaimer />

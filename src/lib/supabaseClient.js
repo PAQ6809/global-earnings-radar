@@ -1,6 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
-
-// Supabase client with graceful degradation when env vars are not set
+// Supabase client with graceful degradation when env vars are not set.
+// supabase-js 約 210 KB，改成真的需要時才動態載入，未設定時完全不下載。
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 
@@ -9,25 +8,27 @@ export const isSupabaseConfigured =
   Boolean(supabaseAnonKey) &&
   supabaseUrl.startsWith('https://')
 
+let clientPromise = null
+
 /**
- * Returns a Supabase client if configured, or null otherwise.
- * The app remains functional without Supabase - auth features are simply disabled.
+ * Resolves to a Supabase client if configured, or null otherwise.
+ * The client is created once and reused.
  */
-export const getSupabaseClient = () => {
+export function getSupabaseClient() {
   if (!isSupabaseConfigured) {
-    return null
+    return Promise.resolve(null)
   }
-  return createClient(supabaseUrl, supabaseAnonKey, {
-    auth: {
-      persistSession: true,
-      autoRefreshToken: true
-    }
-  })
+  if (!clientPromise) {
+    clientPromise = import('@supabase/supabase-js').then(({ createClient }) =>
+      createClient(supabaseUrl, supabaseAnonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true
+        }
+      })
+    )
+  }
+  return clientPromise
 }
 
-/**
- * Singleton client instance - only created if Supabase is configured
- */
-export const supabase = getSupabaseClient()
-
-export default supabase
+export default getSupabaseClient
